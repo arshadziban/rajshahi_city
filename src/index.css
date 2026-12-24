@@ -56,3 +56,46 @@ body {
 .no-scrollbar {
   scrollbar-width: none;
 }
+
+/* Place names floating over the map */
+.map-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 200px;
+  padding: 1px 4px;
+  color: #fffdf6;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  visibility: hidden;
+  text-shadow: 0 0 3px #10131c, 0 0 3px #10131c, 0 1px 5px #10131c;
+}
+.map-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-label i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 3px rgb(0 0 0 / 0.6);
+}
+.map-label[data-rank="0"] {
+  font-size: 15px;
+}
+.map-label[data-rank="3"] {
+  font-size: 12px;
+  font-weight: 500;
+}
+.map-label:hover {
+  text-decoration: underline;
+}

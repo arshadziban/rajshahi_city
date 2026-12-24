@@ -8,7 +8,8 @@ import { actions, getState } from '../lib/store'
 export default function Interactive({ id, children, ...props }) {
   const onClick = useCallback(
     (e) => {
-      if (!getState().started || e.delta > 6) return
+      const s = getState()
+      if (!s.started || e.delta > 6 || s.hand || s.mode === 'walk') return
       e.stopPropagation()
       actions.select(id)
     },
@@ -16,7 +17,8 @@ export default function Interactive({ id, children, ...props }) {
   )
   const onOver = useCallback(
     (e) => {
-      if (!getState().started) return
+      const s = getState()
+      if (!s.started || s.hand || s.mode === 'walk') return
       e.stopPropagation()
       document.body.style.cursor = 'pointer'
       actions.hover(id)

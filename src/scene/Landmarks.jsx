@@ -67,7 +67,7 @@ function College() {
     </>
   )
   return (
-    <Site at="college" scale={1.9}>
+    <Site at="college" scale={1.15}>
       <Box s={[46, 0.3, 40]} p={[0, 0.1, 6]} c="#b0604b" />
       <Box s={[7, 0.36, 22]} p={[0, 0.12, 15]} c="#cfc4b2" />
       {/* arcaded centre */}
@@ -115,7 +115,7 @@ function Museum() {
     </group>
   )
   return (
-    <Site at="museum" scale={1.6}>
+    <Site at="museum" scale={1.1}>
       <Box s={[58, 0.25, 36]} p={[0, 0.1, 3]} c="#5c8a3a" />
       <Box s={[5, 0.32, 16]} p={[0, 0.12, 14]} c="#c8b79c" />
       <Box s={[42, 7.2, 14]} p={[0, 3.6, 0]} m={W} />
@@ -161,7 +161,7 @@ function Station() {
   const CON = M('#cdc8bd', { side: THREE.DoubleSide })
   const BRICK = M('#8d3f30')
   return (
-    <Site at="station" scale={1.25}>
+    <Site at="station" scale={1.1}>
       <Box s={[120, 0.3, 46]} p={[0, 0.1, 34]} c="#a9a598" />
       {[-34, 34].map((x) => <Box key={x} s={[34, 0.8, 12]} p={[x, 0.3, 40]} c="#5a8c3c" r={0.4} />)}
       <Box s={[74, 13, 34]} p={[0, 6.5, -2]} m={M('#e9e5da')} />
@@ -196,7 +196,7 @@ function Novo() {
   const nose = cached('nose', () => createTurnedGeometry([[2.1, 0], [2.15, 1], [2.15, 14], [1.7, 17], [0.8, 19.3], [0, 20.4]], 28, 40))
   const booster = cached('booster', () => createTurnedGeometry([[1.1, 0], [0.8, 0.5], [0.8, 11.5], [0.45, 13], [0, 14]], 20, 30))
   return (
-    <Site at="novo" scale={1.35}>
+    <Site at="novo" scale={1.05}>
       <Part g={cyl(46, 46, 0.4, 96)} c="#c9c2b4" p={[0, 0.1, 4]} />
       <Part g={cyl(27, 27, 12, 96)} m={GLASS} p={[0, 6, -4]} />
       {[4.2, 8.2].map((y) => <Part key={y} g={cyl(27.5, 27.5, 0.8, 96)} m={PALE} p={[0, y, -4]} />)}
@@ -231,7 +231,7 @@ function Kuthi() {
   const face = (n, step, z, rot) =>
     [2.6, 7.7].map((y) => <Arches key={`${y}${rot}`} xs={span(n, step)} y={y} z={z} w={1.5} h={3} rim={0.35} surround={T} open={GREEN} rotation={[0, rot, 0]} />)
   return (
-    <Site at="kuthi" scale={1.7}>
+    <Site at="kuthi" scale={1.1}>
       <Box s={[40, 0.3, 32]} p={[0, 0.1, 2]} c="#7d9a4c" />
       <Box s={[28, 10.4, 19]} p={[0, 5.2, 0]} m={P} />
       <Box s={[29, 0.6, 20]} p={[0, 5.1, 0]} m={T} />
@@ -263,7 +263,7 @@ function Dargah() {
     })
   const BLUE = M('#3f8fd0'), LIME = M('#8fbf4a')
   return (
-    <Site at="dargah" scale={1.35}>
+    <Site at="dargah" scale={1}>
       <Part g={cyl(25, 25, 0.4, 80)} c="#e8e2d2" p={[0, 0.1, 0]} />
       <Part g={cyl(13, 13, 7, 80)} c="#c3202f" p={[0, 3.6, 0]} />
       <Part g={cyl(14.4, 14, 0.6, 80)} m={WHITE} p={[0, 7.2, 0]} />
@@ -304,7 +304,7 @@ function Masjid() {
     </group>
   )
   return (
-    <Site at="masjid" scale={1.45}>
+    <Site at="masjid" scale={1.05}>
       <Box s={[27, 11, 22]} p={[0, 5.5, 0]} m={M('#ece8de')} />
       <Box s={[28, 0.7, 23]} p={[0, 11, 0]} m={WHITE} />
       {[0, 1, 2, 3].map((k) => <Arches key={k} xs={span(k % 2 ? 4 : 5, 4.7)} y={2.8} z={k % 2 ? 13.55 : 11.05} w={2.5} h={4.4} surround={PANEL} rim={0.6} rotation={[0, (k * Math.PI) / 2, 0]} />)}
@@ -324,9 +324,9 @@ function Masjid() {
 /** Zero Point crossing: the big screen on its post, and shopfront billboards. */
 function ZeroPoint() {
   return (
-    <Site at="zero" scale={1.3}>
-      <Part g={cyl(5, 5.3, 0.9, 48)} c="#d9d2c0" p={[0, 0.9, 0]} />
-      <Part g={cyl(4.5, 4.5, 0.3, 48)} c="#5a8c3c" p={[0, 1.4, 0]} />
+    <Site at="zero" scale={1.1}>
+      <Part g={cyl(2.2, 2.4, 0.9, 48)} c="#d9d2c0" p={[0, 0.9, 0]} />
+      <Part g={cyl(1.9, 1.9, 0.3, 48)} c="#5a8c3c" p={[0, 1.4, 0]} />
       <Part g={cyl(0.7, 0.9, 13, 20)} c="#8f959b" p={[0, 6.5, 0]} />
       <Box s={[17, 10, 1.4]} p={[0, 17, 0]} c="#d8dade" r={0.4} />
       {[1, -1].map((s) => (

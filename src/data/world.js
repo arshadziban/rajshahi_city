@@ -24,7 +24,7 @@ export const PLACES = {
   kuthi: { pos: [67.2, 0, 49.4], rot: -0.22 },
   dargah: { pos: [25, 0, 38], rot: 0.5 },
   masjid: { pos: [87, 0, 18.4], rot: 0.24 },
-  zero: { pos: [85.7, 0, 12.8], rot: -0.5 },
+  zero: { pos: [85.2, 0, 13.8], rot: -0.5 },
   tbadh: { pos: [-217, 0, 50], rot: 0 },
   garden: { pos: [81, 0, 51], rot: 0.2 },
   ruAdmin: { pos: [468, 0, -20], rot: 0 },
@@ -44,13 +44,14 @@ export const PLACES = {
 export const LOCATIONS = [
   {
     id: 'zero',
+    kind: 'mor',
     name: 'Saheb Bazar Zero Point',
     short: 'Zero Point',
     bn: 'সাহেব বাজার জিরো পয়েন্ট',
     epithet: 'The heart of the city',
     marker: [86, 9, 14],
-    target: [87, 1.5, 14.5],
-    camera: [72, 12, 31],
+    target: [86, 0.3, 12.5],
+    camera: [93.5, 6, 20.5],
     lore: 'Every road seems to end up here. Shops, billboards and battery rickshaws crowd the crossing from morning until late at night, watched over by the white domes of the Boro Masjid.',
   },
   {
@@ -180,6 +181,20 @@ export const LOCATIONS = [
     lore: 'Rajshahi University of Engineering & Technology began in 1964 as an engineering college and became a university in 2003. Its curved gate opens from the Dhaka road, a short walk from the campus Shaheed Minar.',
   },
 ]
+
+/** Busy junctions, shown in their own list. */
+const MOR_PLACES = [
+  { id: 'sonadighi', kind: 'mor', name: 'Sona Dighi Mor', short: 'Sona Dighi', bn: 'সোনাদীঘির মোড়', epithet: 'Books, sweets and tea', marker: [62, 4.5, 1], target: [62, 0.3, 1], camera: [56.4, 4.5, 9.1], lore: 'The crossing beside Rajshahi College where bookshops, sweet shops and tea stalls sit shoulder to shoulder, a few minutes on foot from Zero Point.' },
+  { id: 'alupotti', kind: 'mor', name: 'Alupotti Mor', short: 'Alupotti', bn: 'আলুপট্টি মোড়', epithet: 'Banks by the river', marker: [130, 4.5, 33], target: [130, 0.3, 33], camera: [123.2, 5.0, 41.1], lore: 'Banks and restaurants gather around this crossing, where the road from Saheb Bazar meets the river side of the city.' },
+  { id: 'cnb', kind: 'mor', name: 'C&B Mor', short: 'C&B Mor', bn: 'সিঅ্যান্ডবি মোড়', epithet: 'The green end of town', marker: [-105, 4.5, -20], target: [-105, 0.3, -20], camera: [-96.9, 5.0, -11.3], lore: 'A calmer, leafier junction to the west of the centre, on the way to the central park and zoo.' },
+  { id: 'laxmipur', kind: 'mor', name: 'Laxmipur Mor', short: 'Laxmipur', bn: 'লক্ষ্মীপুর মোড়', epithet: 'The hospital quarter', marker: [-92.3, 4.5, -57.9], target: [-92.3, 0.3, -57.9], camera: [-84.9, 5.0, -49.8], lore: 'Rajshahi Medical College Hospital makes this one of the busiest crossings in the city, ringed by pharmacies, clinics and waiting rickshaws.' },
+  { id: 'ghora', kind: 'mor', name: 'Ghora Chattar', short: 'Ghora Chattar', bn: 'ঘোড়া চত্বর', epithet: 'Horse Square', marker: [-51.5, 4.5, -113], target: [-51.5, 0.3, -113], camera: [-44.1, 4.5, -104.9], lore: 'Named for its horse, this junction joins the bypass to the Greater Road. The statue here is a simple stand-in.' },
+  { id: 'railgate', kind: 'mor', name: 'Rail Gate', short: 'Rail Gate', bn: 'রেলগেট', epithet: 'The way in and out', marker: [128, 4.5, -88], target: [128, 0.3, -88], camera: [119.9, 5.5, -78.7], lore: 'Easy bikes, coaches and rickshaws all squeeze through here on their way to the station, Naogaon and Chapainawabganj.' },
+  { id: 'bhadra', kind: 'mor', name: 'Bhadra Mor', short: 'Bhadra', bn: 'ভদ্রা মোড়', epithet: 'Coach counters', marker: [309, 4.5, -92.5], target: [309, 0.3, -92.5], camera: [300.9, 5.0, -83.8], lore: 'Coach counters line this roundabout, where buses pull in on the road toward Natore and Dhaka.' },
+  { id: 'talaimari', kind: 'mor', name: 'Talaimari Mor', short: 'Talaimari', bn: 'তালাইমারী মোড়', epithet: 'Meeting of the highways', marker: [358.5, 4.5, 53.5], target: [358.5, 0.3, 53.5], camera: [351.1, 5.0, 62.2], lore: 'The river road, the Bhadra road and the Dhaka highway meet here, close to both RUET and the university.' },
+  { id: 'kazla', kind: 'mor', name: 'Kazla Mor', short: 'Kazla', bn: 'কাজলা মোড়', epithet: 'Student corner', marker: [418.5, 4.5, 23.5], target: [418.5, 0.3, 23.5], camera: [412.3, 4.0, 30.9], lore: 'A student crossing on the Dhaka highway between RUET and Rajshahi University.' },
+]
+LOCATIONS.push(...MOR_PLACES)
 
 export const OVERVIEW = { camera: [40, 105, 205], target: [10, 0, 8] }
 export const locationById = (id) => LOCATIONS.find((l) => l.id === id)

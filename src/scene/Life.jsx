@@ -2,10 +2,11 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mats } from '../lib/materials'
-import { createFoliageGeometry, roundedBox } from '../lib/geometry'
+import { roundedBox } from '../lib/geometry'
 import { fuse, makePath, painted } from '../lib/mapgeo'
 import { pick, range, rng } from '../lib/noise'
-import { RAILS, ROADS, TREES, WATER_Y } from '../data/world'
+import { nearestRoad } from '../lib/roads'
+import { RAILS, TREES, WATER_Y } from '../data/world'
 
 const paintMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })
 const _o = new THREE.Object3D()
@@ -21,19 +22,72 @@ function commit(...meshes) {
 }
 
 /* ——— Trees ——— */
-const crownGeo = createFoliageGeometry(4, 3, 0.36, 12)
+/** Crown of leafy sprays around a dark core: airy up close and light enough for thousands of trees. */
+const crownGeo = (() => {
+  const r = rng(8)
+  const pos = [], nor = [], uv = [], col = [], idx = []
+  const lobes = Array.from({ length: 7 }, (_, i) => { const a = i * 2.4; return new THREE.Vector3(Math.cos(a) * 0.5, range(r, -0.15, 0.5), Math.sin(a) * 0.5).multiplyScalar(i ? 1 : 0) })
+  const n = new THREE.Vector3(), t = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  for (let i = 0; i < 74; i++) {
+    const y = range(r, -0.55, 1), a = r() * 6.283, s = Math.sqrt(1 - y * y)
+    n.set(Math.cos(a) * s, y, Math.sin(a) * s)
+    c.copy(lobes[i % 7]).addScaledVector(n, 0.52)
+    const out = c.clone().normalize()
+    t.set(range(r, -1, 1), range(r, -1, 1), range(r, -1, 1)).cross(n).normalize()
+    b.crossVectors(n, t).lerp(n, 0.45).normalize()
+    const k = pos.length / 3, h = range(r, 0.3, 0.44)
+    const shade = 0.5 + 0.5 * Math.min(1, Math.max(0, (c.y + 0.6) / 1.4))
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      pos.push(c.x + (t.x * u + b.x * v) * h, c.y + (t.y * u + b.y * v) * h, c.z + (t.z * u + b.z * v) * h)
+      nor.push(out.x, out.y + 0.25, out.z); uv.push(u * 0.5 + 0.5, v * 0.5 + 0.5); col.push(shade, shade, shade)
+    }
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3)
+  }
+  const core = new THREE.IcosahedronGeometry(0.66, 1)
+  const q = core.attributes.position, m = pos.length / 3
+  for (let i = 0; i < q.count; i++) {
+    pos.push(q.getX(i), q.getY(i) * 0.8 + 0.12, q.getZ(i)); nor.push(q.getX(i), q.getY(i), q.getZ(i)); uv.push(0.5, 0.5); col.push(0.42, 0.42, 0.42); idx.push(m + i)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx)
+  return g
+})()
+const leafMap = (() => {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d'), r = rng(3)
+  for (let i = 0; i < 190; i++) {
+    const a = r() * 6.283, d = Math.sqrt(r()) * 100, s = range(r, 11, 19), l = Math.floor(range(r, 150, 255))
+    g.save(); g.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); g.rotate(a + range(r, -0.9, 0.9))
+    g.fillStyle = `rgb(${l},${l},${Math.floor(l * 0.86)})`
+    g.beginPath(); g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * 0.55, s, 0); g.quadraticCurveTo(0, s * 0.55, -s, 0); g.fill(); g.restore()
+  }
+  // colour bleeds under the transparent texels so mipmaps have no dark fringe
+  const img = g.getImageData(0, 0, 256, 256)
+  for (let i = 0; i < img.data.length; i += 4) if (!img.data[i + 3]) img.data[i] = img.data[i + 1] = img.data[i + 2] = 190
+  g.putImageData(img, 0, 0)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+})()
+const leafMat = new THREE.MeshStandardMaterial({ map: leafMap, alphaTest: 0.42, vertexColors: true, roughness: 0.8, side: THREE.DoubleSide })
+// both faces of a spray are lit as part of the crown, not as a flat card
+// mipmaps thin the leaves out with distance, so alpha is raised to keep far crowns full
+leafMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nvec2 lw = fwidth(vMapUv) * 256.0;\ndiffuseColor.a *= 1.0 + max(0.0, log2(max(lw.x, lw.y))) * 0.55;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '').replace('vec3 normal = normalize( vNormal );', 'vec3 normal = normalize( vNormal );')) }
 const trunkGeo = new THREE.CylinderGeometry(0.05, 0.09, 1, 7).translate(0, 0.5, 0)
 
 /** Palm crown: arching fronds that droop toward the tip. */
 const frondGeo = (() => {
   const pos = [], idx = []
-  const n = 11, seg = 5
+  const n = 20, seg = 5
   for (let f = 0; f < n; f++) {
     const a = (f / n) * Math.PI * 2 + (f % 2) * 0.12
-    const ca = Math.cos(a), sa = Math.sin(a), lift = f % 2 ? 0.34 : 0.2
+    const ca = Math.cos(a), sa = Math.sin(a), lift = [0.42, 0.12, 0.28][f % 3]
     for (let i = 0; i <= seg; i++) {
       const t = i / seg
-      const w = 0.085 * Math.sin(Math.PI * (0.12 + t * 0.85))
+      const w = 0.05 * Math.sin(Math.PI * (0.12 + t * 0.85))
       const r = t * 0.62, y = lift * Math.sin(t * 2.2) - t * t * 0.34
       const b = pos.length / 3
       pos.push(ca * r - sa * w, y - 0.03, sa * r + ca * w, ca * r, y, sa * r, ca * r + sa * w, y - 0.03, sa * r - ca * w)
@@ -46,7 +100,7 @@ const frondGeo = (() => {
   g.computeVertexNormals()
   return g
 })()
-const palmMat = new THREE.MeshStandardMaterial({ color: '#4c7d2e', roughness: 0.75, side: THREE.DoubleSide })
+const palmMat = new THREE.MeshStandardMaterial({ color: '#456b2b', roughness: 0.75, side: THREE.DoubleSide })
 const GREENS = ['#4c7a2a', '#5d8c33', '#3f6b27', '#6c9438', '#547f35', '#7a9a3c']
 
 const GROVES = [[-Infinity, 220], [220, 400], [400, Infinity]].map(([a, b]) => TREES.filter((t) => t.x >= a && t.x < b))
@@ -57,7 +111,7 @@ function Trees({ list }) {
   const crown = useRef(), trunk = useRef(), palm = useRef()
   const items = useMemo(() => {
     const r = rng(31)
-    return list.map((t) => ({ x: t.x, z: t.y, palm: r() < (onCampus(t) ? 0.05 : 0.16), s: range(r, 0.42, 0.85) * (onCampus(t) ? 1.25 : 1), rot: r() * 6.28, c: pick(r, GREENS), k: range(r, 0.85, 1.15) }))
+    return list.filter((t) => { const h = nearestRoad(t.x, t.y); return !(h && h.d < h.seg.r.width / 2 + 0.05) }).map((t) => ({ x: t.x, z: t.y, palm: r() < (onCampus(t) ? 0.05 : 0.16), s: range(r, 0.42, 0.85) * (onCampus(t) ? 1.25 : 1), rot: r() * 6.28, c: pick(r, GREENS), k: range(r, 0.85, 1.15) }))
   }, [list])
   useLayoutEffect(() => {
     let ci = 0, pi = 0
@@ -70,7 +124,7 @@ function Trees({ list }) {
       trunk.current.setMatrixAt(i, _o.matrix)
       if (t.palm) {
         _o.position.y = h
-        _o.scale.setScalar(0.9 + t.s * 0.4)
+        _o.scale.setScalar(0.6 + t.s * 0.35)
         _o.updateMatrix()
         palm.current.setMatrixAt(pi++, _o.matrix)
       } else {
@@ -89,136 +143,10 @@ function Trees({ list }) {
   return (
     <>
       <instancedMesh ref={trunk} args={[trunkGeo, mats.bark, n]} />
-      <instancedMesh ref={crown} args={[crownGeo, mats.foliage, n]} castShadow receiveShadow />
+      <instancedMesh ref={crown} args={[crownGeo, leafMat, n]} castShadow receiveShadow />
       <instancedMesh ref={palm} args={[frondGeo, palmMat, n]} castShadow />
     </>
   )
-}
-
-/* ——— Decorative street lamps along the main roads ——— */
-const lampPost = fuse([
-  painted(new THREE.CylinderGeometry(0.016, 0.03, 1.15, 10), '#e8e6df', [0, 0.575, 0]),
-  painted(new THREE.CylinderGeometry(0.06, 0.075, 0.12, 12), '#b9b4a8', [0, 0.06, 0]),
-  ...[-1, 1].map((s) => painted(new THREE.TorusGeometry(0.2, 0.013, 8, 20, Math.PI * 0.8).rotateZ(s > 0 ? 0.1 : Math.PI * 0.2 - 0.1), '#e8e6df', [s * 0.2, 1.08, 0])),
-])
-const lampGlow = fuse([-1, 1].flatMap((s) => [
-  painted(new THREE.SphereGeometry(0.055, 14, 10), '#fff', [s * 0.39, 1.1, 0]),
-  painted(new THREE.SphereGeometry(0.035, 12, 8), '#fff', [s * 0.2, 1.3, 0]),
-]))
-
-function Lamps() {
-  const spots = useMemo(() => {
-    const out = [], seen = new Set()
-    const v = new THREE.Vector2()
-    for (const r of ROADS) {
-      if (r.cls < 2) continue
-      const path = makePath(r.pts)
-      for (let d = 1; d < path.length; d += 3.4) {
-        const a = path.at(d, v)
-        const key = `${Math.round(v.x / 2.6)},${Math.round(v.y / 2.6)}`
-        if (v.x < -330 || v.x > 600 || Math.abs(v.y) > 180 || seen.has(key)) continue
-        seen.add(key)
-        out.push([v.x, v.y, a])
-      }
-    }
-    return out
-  }, [])
-  const post = useRef(), glow = useRef()
-  useLayoutEffect(() => {
-    spots.forEach(([x, z, a], i) => {
-      _o.position.set(x, 0.09, z)
-      _o.rotation.set(0, a, 0)
-      _o.scale.setScalar(1)
-      _o.updateMatrix()
-      post.current.setMatrixAt(i, _o.matrix)
-      glow.current.setMatrixAt(i, _o.matrix)
-    })
-    commit(post.current, glow.current)
-  }, [spots])
-  return (
-    <>
-      <instancedMesh ref={post} args={[lampPost, paintMat, spots.length]} castShadow />
-      <instancedMesh ref={glow} args={[lampGlow, mats.lantern, spots.length]} />
-    </>
-  )
-}
-
-/* ——— Traffic: battery rickshaws, cars and buses (white parts take the instance colour) ——— */
-const wheel = (x, y, z, r = 0.035) => painted(new THREE.CylinderGeometry(r, r, 0.025, 12).rotateZ(Math.PI / 2), '#1c1c1e', [x, y, z])
-const autoGeo = fuse([
-  painted(roundedBox(0.2, 0.1, 0.36, 0.03), '#ffffff', [0, 0.1, 0]),
-  painted(roundedBox(0.22, 0.025, 0.38, 0.01), '#ffffff', [0, 0.3, 0]),
-  painted(roundedBox(0.17, 0.1, 0.02, 0.008), '#26343c', [0, 0.21, 0.16]),
-  ...[[-0.09, 0.15], [0.09, 0.15], [-0.09, -0.16], [0.09, -0.16]].map(([x, z]) => painted(new THREE.CylinderGeometry(0.007, 0.007, 0.16, 6), '#dddddd', [x, 0.21, z])),
-  painted(roundedBox(0.16, 0.06, 0.08, 0.02), '#5a2a22', [0, 0.17, -0.08]),
-  wheel(0, 0.035, 0.17), wheel(-0.1, 0.035, -0.12), wheel(0.1, 0.035, -0.12),
-])
-const carGeo = fuse([
-  painted(roundedBox(0.21, 0.08, 0.46, 0.03), '#ffffff', [0, 0.085, 0]),
-  painted(roundedBox(0.18, 0.08, 0.25, 0.03), '#25323a', [0, 0.155, -0.02]),
-  painted(roundedBox(0.17, 0.015, 0.2, 0.007), '#ffffff', [0, 0.197, -0.02]),
-  ...[[-0.1, 0.14], [0.1, 0.14], [-0.1, -0.14], [0.1, -0.14]].map(([x, z]) => wheel(x, 0.04, z, 0.04)),
-])
-const busGeo = fuse([
-  painted(roundedBox(0.28, 0.27, 0.95, 0.04), '#ffffff', [0, 0.2, 0]),
-  painted(roundedBox(0.287, 0.09, 0.86, 0.02), '#22303a', [0, 0.25, 0]),
-  painted(roundedBox(0.24, 0.12, 0.02, 0.008), '#22303a', [0, 0.23, 0.47]),
-  ...[[-0.13, 0.3], [0.13, 0.3], [-0.13, -0.3], [0.13, -0.3]].map(([x, z]) => wheel(x, 0.05, z, 0.05)),
-])
-const FLEET = [
-  { geo: autoGeo, count: 480, speed: [0.5, 0.85], colors: ['#2f9e5b', '#d23c3c', '#2f7fc4', '#e8b22e', '#26a0a0'] },
-  { geo: carGeo, count: 130, speed: [0.9, 1.4], colors: ['#f2f2f0', '#b3b8bd', '#30343a', '#9b2f2f', '#35507a'] },
-  { geo: busGeo, count: 34, speed: [0.7, 1], colors: ['#c93f34', '#2d6fb0', '#2f8f5a', '#e0a32f'] },
-]
-
-function Traffic() {
-  const refs = useRef([])
-  const fleets = useMemo(() => {
-    const r = rng(404)
-    const paths = ROADS.filter((q) => q.cls >= 1)
-      .map((q) => ({ cls: q.cls, path: makePath(q.pts) }))
-      .filter((q) => q.path.length > 7)
-    const main = paths.filter((q) => q.cls >= 2)
-    // pick roads in proportion to their length so traffic is even
-    const draw = (list) => {
-      let k = r() * list.reduce((s, q) => s + Math.min(q.path.length, 90), 0)
-      return list.find((q) => (k -= Math.min(q.path.length, 90)) <= 0) ?? list[0]
-    }
-    return FLEET.map((f, fi) =>
-      Array.from({ length: f.count }, () => {
-        const q = draw(fi === 0 && r() < 0.45 ? paths : main)
-        return { path: q.path, dir: r() < 0.5 ? 1 : -1, lane: q.cls === 3 ? range(r, 0.22, 0.46) : q.cls === 2 ? 0.24 : 0.15, y: [0.03, 0.05, 0.07, 0.09][q.cls], d: r() * 900, v: range(r, ...f.speed), c: pick(r, f.colors) }
-      }),
-    )
-  }, [])
-  useLayoutEffect(() => {
-    fleets.forEach((list, k) => {
-      list.forEach((v, i) => refs.current[k].setColorAt(i, _c.set(v.c)))
-      refs.current[k].instanceColor.needsUpdate = true
-    })
-  }, [fleets])
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime
-    fleets.forEach((list, k) => {
-      const mesh = refs.current[k]
-      if (!mesh) return
-      list.forEach((v, i) => {
-        const L = v.path.length
-        const s = (v.d + t * v.v) % L
-        const a = v.path.at(v.dir > 0 ? s : L - s, _p) + (v.dir > 0 ? 0 : Math.PI)
-        // Bangladesh drives on the left
-        _o.position.set(_p.x + Math.cos(a) * v.lane, v.y, _p.y - Math.sin(a) * v.lane)
-        _o.rotation.set(0, a, 0)
-        _o.scale.setScalar(1.25 * Math.min(1, s * 1.5, (L - s) * 1.5)) // ease in/out at road ends
-        _o.updateMatrix()
-        mesh.setMatrixAt(i, _o.matrix)
-      })
-      mesh.instanceMatrix.needsUpdate = true
-    })
-  })
-  return FLEET.map((f, k) => (
-    <instancedMesh key={k} ref={(el) => (refs.current[k] = el)} args={[f.geo, paintMat, f.count]} castShadow frustumCulled={false} />
-  ))
 }
 
 /* ——— Country boats on the Padma ——— */
@@ -306,8 +234,6 @@ export default function Life() {
   return (
     <>
       {GROVES.map((list, i) => <Trees key={i} list={list} />)}
-      <Lamps />
-      <Traffic />
       <Boats />
       <Train />
     </>

@@ -9,9 +9,10 @@ export default function App() {
   // Global shortcuts: N = day/night, Esc = back to overview
   useEffect(() => {
     const onKey = (e) => {
-      if (!getState().started) return
+      if (!getState().started || e.target instanceof HTMLInputElement) return
       if (e.code === 'KeyN') actions.toggleNight()
-      if (e.code === 'Escape') actions.reset()
+      if (e.code === 'KeyC') getState().mode === 'walk' ? actions.fly() : actions.edit()
+      if (e.code === 'Escape') getState().mode === 'walk' ? actions.fly() : actions.reset()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

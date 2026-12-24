@@ -61,13 +61,9 @@ function SkyDome() {
 
             // --- Night
             vec3 nZen = vec3(0.012, 0.018, 0.06);
-            vec3 nHor = mix(uFogNight, vec3(0.2, 0.12, 0.34), 0.5);
+            vec3 nHor = mix(uFogNight, vec3(0.20, 0.15, 0.16), 0.5);
             vec3 night = mix(nHor, nZen, pow(smoothstep(0.0, 0.6, h), 0.6));
             night = mix(night, uFogNight, smoothstep(0.02, -0.25, h));
-            // aurora veil
-            float band = exp(-abs(h - 0.22 - 0.06*sin(d.x*3.0 + uTime*0.05)) * 9.0);
-            float curtain = fbm(vec2(atan(d.z, d.x) * 6.0, uTime * 0.04)) ;
-            night += mix(vec3(0.1, 0.55, 0.5), vec3(0.45, 0.2, 0.7), curtain) * band * curtain * 0.35;
             float m = max(dot(d, uMoonDir), 0.0);
             night += vec3(0.5, 0.6, 0.9) * pow(m, 40.0) * 0.25;
             float disc = smoothstep(0.9990, 0.9993, m);
@@ -146,7 +142,7 @@ export default function Atmosphere() {
   const ambient = useRef()
   const warmLights = useRef([])
   const { scene } = useThree()
-  const shadow = useRef({ size: 0 })
+  const shadow = useRef({ size: 0, tick: 0 })
   const focus = useMemo(() => new THREE.Vector3(), [])
   const lightDir = useMemo(() => new THREE.Vector3(), [])
 
@@ -172,16 +168,21 @@ export default function Atmosphere() {
     state.scene.environmentIntensity = THREE.MathUtils.lerp(0.55, 0.12, n)
     cloudMaterials.forEach((m) => m.emissive.copy(CLOUD_DAY).lerp(CLOUD_NIGHT, n))
 
+    // shadows are half the cost of a frame: refresh them every other frame, less often from high up
+    state.gl.shadowMap.autoUpdate = false
+    if (++shadow.current.tick % (state.camera.position.y > 45 ? 4 : 2) === 0) state.gl.shadowMap.needsUpdate = true
+
     if (sun.current) {
       // Sun sets, moon rises: the same shadow-casting light travels between them.
       // The shadow box follows the view and tightens as you zoom in, so shadows stay crisp.
       const ctl = state.controls
       if (ctl) {
         const dist = state.camera.position.distanceTo(ctl.target)
-        const size = [22, 45, 90, 170, 290].find((s) => s > dist * 0.8) ?? 290
+        const size = [2.5, 6, 12, 22, 45, 90, 170, 290].find((s) => s > dist * 0.8) ?? 290
         const cam = sun.current.shadow.camera
         if (size !== shadow.current.size) {
           shadow.current.size = size
+          state.gl.shadowMap.needsUpdate = true
           cam.left = cam.bottom = -size
           cam.right = cam.top = size
           cam.updateProjectionMatrix()
@@ -200,7 +201,7 @@ export default function Atmosphere() {
     if (hemi.current) {
       hemi.current.color.set('#b9cdf5').lerp(tmpColor.set('#3a3f7a'), n)
       hemi.current.groundColor.set('#8a7a6a').lerp(tmpColor.set('#120f24'), n)
-      hemi.current.intensity = THREE.MathUtils.lerp(0.75, 0.55, n)
+      hemi.current.intensity = THREE.MathUtils.lerp(1.15, 0.55, n)
     }
     if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(0.15, 0.08, n)
     warmLights.current.forEach((l, i) => {

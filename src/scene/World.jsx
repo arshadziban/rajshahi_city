@@ -6,8 +6,12 @@ import City from './City'
 import Landmarks from './Landmarks'
 import Campus from './Campus'
 import Life from './Life'
+import Street from './Street'
+import Traffic from './Traffic'
+import People from './People'
+import Player from './Player'
 import Particles from './Particles'
-import Hotspots from './Hotspots'
+import Labels from './Labels'
 import { setState } from '../lib/store'
 
 /** Marks the scene as ready once it has compiled and rendered a few frames. */
@@ -16,6 +20,7 @@ function ReadySignal() {
   useEffect(() => {
     let raf
     let frames = 0
+    if (import.meta.env.DEV) window.__scene = { gl, scene, camera } // for inspecting performance
     gl.compile(scene, camera)
     const tick = () => {
       frames++
@@ -37,8 +42,12 @@ export default function World() {
       <Landmarks />
       <Campus />
       <Life />
+      <Street />
+      <Traffic />
+      <People />
+      <Player />
       <Particles />
-      <Hotspots />
+      <Labels />
       <ReadySignal />
     </>
   )
